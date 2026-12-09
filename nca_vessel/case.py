@@ -5,7 +5,8 @@ case.json keys (paths relative to the JSON file or absolute):
   artery_domain        domain npz of the injected-side vessel tree (see docs/DATA_FORMAT.md): domain_idx, sdist, cams, runs,
                        carotid_root, carotid_side, grid_lo, grid_hi, grid_step
   artery_bridges       optional npz with world_mm of bridge cells (labeled artery)
-  labels               optional NIfTI on the native scan grid: 1 = artery, 2 = vein (e.g. derived from the segmentation).
+  labels               optional NIfTI on the native scan grid: 1 = artery, 2 = vein. Or set labels_from_semantic: true to derive it
+                       from semantic_labels (vein = vein_label, artery = every other class).
                        Missing -> every domain cell is artery (TOF-MRA has no veins).
   vein_domain          optional domain npz holding the veins (vein stage only); its label-2 cells are the vein compartment
   semantic_labels      optional multi-class vessel segmentation (vein stage: distal-artery classes and vein radius)
@@ -49,11 +50,17 @@ class Case:
 
     def labels(self, pts, bridge_world=None, grid_step=0.5):
         """Per world point: 1 artery / 2 vein (0 unlabeled). Bridge cells are artery."""
-        f = self.file("labels")
-        if f is None:
+        if self.cfg.get("labels_from_semantic"):              # artery = any non-vein class, vein = vein_label
+            img = nib.load(self.file("semantic_labels"))
+            s = np.asarray(img.dataobj)
+            vl = self.cfg.get("vein_label", 22)
+            arr = np.where((s > 0) & (s != vl), 1, np.where(s == vl, 2, 0)).astype(s.dtype)
+        elif self.file("labels") is not None:
+            img = nib.load(self.file("labels"))
+            arr = np.asarray(img.dataobj)
+        else:
             return np.ones(len(pts), np.int64)
-        img = nib.load(f)
-        lab = cell_lookup(img, np.asarray(img.dataobj), pts, grid_step)
+        lab = cell_lookup(img, arr, pts, grid_step)
         if bridge_world is not None and len(bridge_world):
             bridge = {tuple(q) for q in np.round(bridge_world / grid_step).astype(int)}
             lab[np.array([tuple(q) in bridge for q in np.round(np.asarray(pts) / grid_step).astype(int)])] = 1
