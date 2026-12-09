@@ -1,0 +1,5 @@
+_planning/
+__pycache__/
+*.pyc
+outputs/
+wandb/
