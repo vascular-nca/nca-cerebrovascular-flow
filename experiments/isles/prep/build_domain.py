@@ -5,7 +5,9 @@ Inputs:
   --carotid    carotid segmentation of the CTA (label 1 / 2 = the two carotids) used for the seed point and the injected side
   --cta        the CTA (Hounsfield units): brain surface distance and the bridge path cost
   --registration registration.json (make_registration.py)
-  --dsa_dir    the patient's DSA runs (build_dsa_dataset.py), for the DSA-lit test of the bridges
+  --dsa_dir    the patient's DSA runs (build_dsa_dataset.py) used for training (written to case.json)
+  --lit_dsa_dir  optional DSA runs for the DSA-lit test of the bridges (default --dsa_dir). The paper's domains used the runs
+               built with build_dsa_dataset.py --no_onset_fix
 Steps:
   1. vessel cells (artery | vein) on the artery grid (x -100..100, y -95..75, z -40..90 mm) and on a grid extended down to z = -85 mm
      (so the veins reach their outflow at the skull base)
@@ -17,7 +19,7 @@ Steps:
   4. tube bridges on the arteries (veins impassable), lit test on DSA frames 1..8
 Writes <out>/<pid>_artery_domain.npz (arteries + veins of the artery grid, bridged), <pid>_artery_bridges.npz, <pid>_vein_domain.npz,
 <pid>_brain_sdist.npy (vein grid, for the tissue stage), <pid>_domain.summary.json, and <pid>_case.json for the trainers.
-Usage: build_domain.py <pid> --semantic f --carotid f --cta f --registration f --dsa_dir d --out d
+Usage: build_domain.py <pid> --semantic f --carotid f --cta f --registration f --dsa_dir d --out d [--lit_dsa_dir d]
 """
 import argparse
 import json
@@ -61,6 +63,7 @@ def main():
     ap.add_argument("pid")
     for k in ("semantic", "carotid", "cta", "registration", "dsa_dir", "out"):
         ap.add_argument(f"--{k}", required=True)
+    ap.add_argument("--lit_dsa_dir", default=None)
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     reg = json.loads(Path(a.registration).read_text())
@@ -104,7 +107,7 @@ def main():
         f, ok = g.flat_of_world(pts)
         return np.where(ok, f, -1)
     vein_flat = set(flat_of(g.points_of(idx_a[sa == VEIN])).tolist()) | set(flat_of(gv.points_of(zv["domain_idx"].astype(np.int64)[sv == VEIN])).tolist())
-    runs = [np.load(Path(a.dsa_dir) / f"{za['runs'][v]}.npz") for v in (0, 1)]
+    runs = [np.load(Path(a.lit_dsa_dir or a.dsa_dir) / f"{za['runs'][v]}.npz") for v in (0, 1)]
     ap_ = g.points_of(idx_a[amask])
     lit = BR.lit_cells(ap_, [tuple(za["cams"][v]) for v in (0, 1)], runs, LIT_FRAMES)
     cta_arr = np.asarray(cta.dataobj).astype(np.float32)

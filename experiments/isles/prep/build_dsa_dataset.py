@@ -14,7 +14,8 @@ Then, as used for every result in the paper:
   onset 0    no baseline frame: the trunk onset is used if > 0, else an all-zero frame is prepended (onset 1)
   real time  with --onsets / --frame_times (JSON {pid: raw onset}, {pid: {run: [times_s]}}): runs a and b get one shared onset and
              their DICOM frame times (frames are not always evenly spaced: 0.5 s, later 1 s or 2 s)
-Writes <out>/<pid>/<run>.npz and qc.json.  Usage: build_dsa_dataset.py <pid> --dsa_dir ... --seg_dir ... --out ... [--onsets f --frame_times f]
+  --no_onset_fix  skip both steps (raw detected onset, no prepended frame): the runs the paper used for the bridges' DSA-lit test
+Writes <out>/<pid>/<run>.npz and qc.json.  Usage: build_dsa_dataset.py <pid> --dsa_dir ... --seg_dir ... --out ... [--onsets f --frame_times f] [--no_onset_fix]
 """
 import argparse
 import json
@@ -84,6 +85,7 @@ def main():
     ap.add_argument("pid")
     ap.add_argument("--dsa_dir", required=True); ap.add_argument("--seg_dir", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--onsets", default=None); ap.add_argument("--frame_times", default=None)
+    ap.add_argument("--no_onset_fix", action="store_true")
     a = ap.parse_args()
     out = Path(a.out) / a.pid
     out.mkdir(parents=True, exist_ok=True)
@@ -95,7 +97,9 @@ def main():
         if not (fd.exists() and fs.exists()):
             qcs.append(dict(run=run, error="missing input")); continue
         z, qc = prepare_run(fd, fs)
-        if a.pid in onsets and run in ("a", "b"):
+        if a.no_onset_fix:
+            pass
+        elif a.pid in onsets and run in ("a", "b"):
             z = set_onset_and_times(z, int(onsets[a.pid]), ftimes[a.pid][run])
             qc["real_time"] = dict(onset_raw=int(onsets[a.pid]))
         else:
