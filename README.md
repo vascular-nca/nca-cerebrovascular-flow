@@ -120,4 +120,5 @@ One known difference: 10 of about 2,600 per-pixel timing lags differ by one 0.05
 
 ## License
 
-Code: to be added. three.js (`docs/vendor/`) is MIT licensed (`docs/vendor/LICENSE.three.txt`).
+Code: MIT ([`LICENSE`](LICENSE)). three.js (`docs/vendor/`) is MIT licensed (`docs/vendor/LICENSE.three.txt`). The TAIR images
+are distributed by the TAIR project under its own terms.
