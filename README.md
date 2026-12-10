@@ -1,7 +1,7 @@
 # Modeling cerebrovascular flow using neural cellular automata
 
 Anonymous code release for a paper under double-blind review.
-Interactive project page: see `docs/` (published with GitHub Pages).
+Interactive project page: <https://vascular-nca.github.io/nca-cerebrovascular-flow/> (source in `docs/`).
 
 <p align="center">
   <img src="assets/isles_p1.gif" width="49%" alt="ISLES'24 patient 1: arteries and veins">
