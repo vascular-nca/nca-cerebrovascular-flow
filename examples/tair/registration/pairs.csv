@@ -1,0 +1,4 @@
+pair,pid,t,side,frontal_mirror,frontal_angle,lateral_angle,ocr_interbeam_deg,interbeam_err_init_deg,interbeam_err_tto_deg,mpcd_init_frontal_mm,mpcd_tto_frontal_mm,mpcd_init_lateral_mm,mpcd_tto_lateral_mm
+00024 0:08:52,00024,0:08:52,R,False,RAO 6°/CRAN8°,RAO 96°/CPAN1°,89.86,1.39,1.58,5.55,1.54,7.49,2.31
+00097 0:17:48,00097,0:17:48,R,True,0°/CRAN7°,RAO 92°/CPAN5°,91.37,5.0,7.37,4.53,3.27,3.38,1.77
+00141 0:10:46,00141,0:10:46,R,False,RAO 2°/ CAUD 18°,RAO 90°/CPAN6°,89.96,8.32,3.73,2.95,1.98,5.66,2.0

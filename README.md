@@ -1,4 +1,4 @@
-# Neural cellular automata for 3D contrast flow from biplane DSA
+# Modeling cerebrovascular flow using neural cellular automata
 
 Anonymous code release for a paper under double-blind review.
 Interactive project page: see `docs/` (published with GitHub Pages).
@@ -54,21 +54,22 @@ python -m nca_vessel.train_vein   case.json --out runs/<pid>      # needs veins 
 The TAIR images are public ([dataset documentation](https://kitware.github.io/TAIR/),
 [AWS Open Data](https://registry.opendata.aws/arpa-h-air/)). Vessel labels are the union of
 [COSTA](https://github.com/iMED-Lab/COSTA) and [TopBrain](https://topbrain2025.grand-challenge.org/) predictions on the TOF-MRA.
-The MRA-to-DSA registration was computed with GeoPose (arXiv:2608.16600). For each patient:
+The MRA-to-DSA registration was computed with GeoPose (arXiv:2608.16600). `examples/tair/` holds the vessel segmentations and
+registration files for three patients (00024, 00097, 00141); with the public TAIR images they reproduce the paper's inputs exactly
+(see [`experiments/tair/README.md`](experiments/tair/README.md)). For each patient:
 
 ```bash
 cd experiments/tair/prep
-python merge_segs.py <pid> --tair <TAIR root> --segs <segmentations> --out <work>/segs
-python build_dsa_dataset.py <pid> --tair <TAIR root> --reg <registration> --out <work>/dsa --corrections ../pairing_corrections.json
-python build_domain.py <pid> --tair <TAIR root> --segs <segmentations> --merged <work>/segs --reg <registration> \
-    --dsa_dir <work>/dsa/<pid> --out <work>/<pid>
+EX=../../../examples/tair
+python merge_segs.py <pid> --tair <TAIR root> --segs $EX/segmentations --out work/segs
+python build_dsa_dataset.py <pid> --tair <TAIR root> --reg $EX/registration --out work/dsa --corrections ../pairing_corrections.json
+python build_domain.py <pid> --tair <TAIR root> --segs $EX/segmentations --merged work/segs --reg $EX/registration \
+    --dsa_dir work/dsa/<pid> --out work/<pid>
 cd ../../..
-python -m nca_vessel.train_artery <work>/<pid>/<pid>_case.json --out runs/<pid>
-python experiments/tair/eval/score.py <work>/<pid>/<pid>_case.json --run runs/<pid>/<pid>_artery --out scores_tair
+python -m nca_vessel.train_artery experiments/tair/prep/work/<pid>/<pid>_case.json --out runs/<pid>
+python experiments/tair/eval/score.py experiments/tair/prep/work/<pid>/<pid>_case.json --run runs/<pid>/<pid>_artery --out scores_tair
 python experiments/tair/eval/table.py scores_tair
 ```
-
-<!-- TODO before release: link the segmentations and registration files for the example patients once their release is cleared. -->
 
 ## ISLES'24 (CTA)
 

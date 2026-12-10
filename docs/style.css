@@ -35,6 +35,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 #canvas-box { position: relative; flex: 1 1 auto; min-height: 520px; background: #fff; border-radius: 8px; border: 1px solid var(--line); overflow: hidden; }
 #c3d { width: 100%; height: 100%; display: block; position: absolute; inset: 0; }
 #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); background: rgba(255,255,255,0.8); }
+[hidden] { display: none !important; }
 #dsa-panel { flex: 0 0 300px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .dsa-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .dsa-grid figure { margin: 0; }

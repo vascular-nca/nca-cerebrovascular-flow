@@ -10,7 +10,9 @@
   5. cameras from M_tto_native (SDD 1020 mm, 512 px / 0.6 mm)
   6. tube bridges (nca_vessel.bridges): path cost through the TOF-MRA, no veins, lit test on all DSA frames after onset
 Writes <out>/<pid>_artery_domain.npz, <pid>_artery_bridges.npz, <pid>_domain.summary.json and <pid>_case.json.
-Usage: build_domain.py <pid> --tair d --segs d --merged d --reg d --dsa_dir d --out d
+Usage: build_domain.py <pid> --tair d --segs d --merged d --reg d --dsa_dir d --out d [--lit_dsa_dir d]
+  --dsa_dir is written to case.json (training); --lit_dsa_dir (default --dsa_dir) is used only for the bridges' DSA-lit test. The
+  paper's domains used the runs built without --corrections for that test (differs only for 00074 and 00141).
 """
 import argparse
 import csv
@@ -59,7 +61,8 @@ def main():
     ap.add_argument("--segs", required=True, help="folder with topbrain/<pid>.nii.gz")
     ap.add_argument("--merged", required=True, help="folder with <pid>_merged_labels.nii.gz (merge_segs.py)")
     ap.add_argument("--reg", required=True, help="registration folder (poses.json, pairs.csv, HD-BET masks)")
-    ap.add_argument("--dsa_dir", required=True, help="the patient's DSA runs (build_dsa_dataset.py)")
+    ap.add_argument("--dsa_dir", required=True, help="the patient's DSA runs (build_dsa_dataset.py), written to case.json")
+    ap.add_argument("--lit_dsa_dir", default=None, help="DSA runs for the bridges' lit test (default --dsa_dir)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     pid, out = a.pid, Path(a.out)
@@ -106,7 +109,7 @@ def main():
 
     # tube bridges: TOF-MRA path cost, no veins, lit on all frames after onset
     mra = np.asanyarray(mra_img.dataobj).astype(np.float32)
-    dsa = [dict(np.load(Path(a.dsa_dir) / f"{r}.npz")) for r in ("a", "b")]
+    dsa = [dict(np.load(Path(a.lit_dsa_dir or a.dsa_dir) / f"{r}.npz")) for r in ("a", "b")]
     lit = BR.lit_cells(pts_k, [tuple(cams[0]), tuple(cams[1])], dsa, n_frames=None)
     bi, blab, bsum = BR.build(g, idx_k, np.ones(len(idx_k), bool), lab_kc, [], mra_img, mra, lit, root)
     zb = BR.merge(z, bi, brain.from_mask(bet_img, bet, g.points_of(bi)) if len(bi) else np.zeros(0))
