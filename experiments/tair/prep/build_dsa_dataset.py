@@ -13,9 +13,12 @@ Per view:
   artery     DSA label 1 | 2 on the arterial MIP; icamask = the ICA trunk; bilinear to the detector, threshold 0.18.
   arrival    nca_vessel.dsa.arrival_time on artery pixels (intensities rescaled to the ISLES units its thresholds assume).
 Writes <out>/<pid>/{a,b}.npz.
-Usage: build_dsa_dataset.py <pid> --tair d --reg d --out d
+Optional --corrections: biplane pairing fixes found by inspection ({"patients": {pid: {run: {"drop": [frames], "onset_shift": n}}}}),
+applied to the saved arrays (00074: frontal onset +1; 00141: frame 8, a duplicate, dropped in both views).
+Usage: build_dsa_dataset.py <pid> --tair d --reg d --out d [--corrections f]
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -94,7 +97,7 @@ def onset_and_base(R):
     return dict(ica=ica, onset=onset, precontrast=bool(pre), base=base)
 
 
-def build(tair, reg, pid, out):
+def build(tair, reg, pid, out, corrections=None):
     segruns = pd.read_csv(Path(reg) / "dsa" / "segmentation_runs.csv", dtype={"pid": str}).set_index("tag")
     (Path(out) / pid).mkdir(parents=True, exist_ok=True)
     for view in VIEWS:
@@ -125,12 +128,21 @@ def build(tair, reg, pid, out):
         arrival = np.where(pv > 1e-3, pa / np.maximum(pv, 1e-3), np.nan).astype(np.float32)
         arrival[~artery] = np.nan
         valid = crop_to_detector(R["valid"].astype(np.float32), crop) > 0.5
+        uidx = np.array(uidx)
+        rng = np.array([min(art_u), max(art_u)] if art_u else [-1, -1])
+        c = (corrections or {}).get(RUN_OF_VIEW[view], {})
+        drop = sorted(c.get("drop", []))
+        if drop:                                              # duplicated DSA frames: removed, indices shift down
+            keep = np.setdiff1d(np.arange(T), drop)
+            dark, uidx, T = dark[keep], uidx[keep], len(keep)
+            on -= sum(k < on for k in drop)
+            if art_u:
+                rng = np.array([rng[0] - sum(k < rng[0] for k in drop), rng[1] - sum(k <= rng[1] for k in drop)])
+        on += int(c.get("onset_shift", 0))                    # biplane pairing: this view's frame j pairs with the other's j - shift
         np.savez_compressed(Path(out) / pid / f"{RUN_OF_VIEW[view]}.npz", darkness=dark, arrival=arrival, artery=artery, icamask=ica,
                             onset_idx=on, n_frames=T, native_h=int(R["U"].shape[1]), precontrast=R["precontrast"], valid=valid,
-                            video_frame_index=np.array(uidx),
-                            art_range_frames=np.array([min(art_u), max(art_u)] if art_u else [-1, -1]),
-                            dark_scale=DARK_SCALE, tag=R["tag"], view=view)
-        print(f"{R['tag']} ({view}): {T} frames, onset {on}, artery px {int(artery.sum())}", flush=True)
+                            video_frame_index=uidx, art_range_frames=rng, dark_scale=DARK_SCALE, tag=R["tag"], view=view)
+        print(f"{R['tag']} ({view}): {T} frames, onset {on}, artery px {int(artery.sum())}" + (f", corrected {c}" if c else ""), flush=True)
 
 
 if __name__ == "__main__":
@@ -138,6 +150,8 @@ if __name__ == "__main__":
     ap.add_argument("pid")
     ap.add_argument("--tair", required=True)
     ap.add_argument("--reg", required=True)
+    ap.add_argument("--corrections", default=None, help="pairing_corrections.json: per patient and run, frames to drop / onset shift")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    build(a.tair, a.reg, a.pid, a.out)
+    corr = json.loads(Path(a.corrections).read_text())["patients"].get(a.pid) if a.corrections else None
+    build(a.tair, a.reg, a.pid, a.out, corr)

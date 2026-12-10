@@ -1,0 +1,14 @@
+{
+ "about": "Biplane pairing corrections for TAIR runs, found by comparing several timing landmarks between the lateral (a) and frontal (b) views. onset_shift is added to the view's detected onset; drop lists frame indices (0-based, original numbering) removed before anything else. Used by build_dsa_dataset.py --corrections.",
+ "patients": {
+  "00074": {
+   "b": {"onset_shift": 1},
+   "reason": "the frontal partner of lateral frame i is frontal frame i+1 (median landmark mismatch +1.1 frames)"
+  },
+  "00141": {
+   "a": {"drop": [8]},
+   "b": {"drop": [8]},
+   "reason": "frame 8 is a near-duplicate of frame 9 in both views (one DSA frame counted twice); frame 9 kept"
+  }
+ }
+}
