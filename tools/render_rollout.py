@@ -1,12 +1,15 @@
-"""Render a 3D NCA rollout as an animated GIF (lateral and PA views side by side), in the style of the paper's rollout figures.
+"""Render a 3D NCA rollout as an animated GIF: lateral and PA views side by side (default), or with --rotate one view of the filled
+vessels only, turning about the head's vertical axis while the contrast fills (black background, the project page's dark colors).
 
 Surfaces: per compartment (artery, vein) the domain voxels are blurred (sigma 0.7 voxel), contoured at 0.3 (marching cubes) and
 Taubin-smoothed. Each surface vertex takes the contrast of its nearest voxel. Coloring: per-compartment scale = 95th percentile of
 contrast > 0.02 over the whole rollout; a vertex is lit when contrast / scale > 0.08, colored gray -> red (artery) or blue (vein) with
-weight 0.6 + 0.4 * contrast / scale; unlit vessels are a light gray ghost. Views look along each camera's detector normal (parallel
+weight 0.6 + 0.4 * contrast / scale; unlit vessels are a light gray ghost (with --rotate they are left out: a triangle is drawn when any
+of its corners is lit). Views look along each camera's detector normal (parallel
 projection) with the detector's orientation, so they match the DSA images.
-Needs pyvista (offscreen rendering). Writes <out>/<name>.gif and <out>/<name>_frames/<view>_<k>.png.
+Needs pyvista (offscreen rendering). Writes <out>/<name>.gif and <out>/<name>_frames/<view>_<k>.png (rot_<k>.png with --rotate).
 Usage: render_rollout.py <smooth_pred.npz> --domain <artery domain npz (cameras)> --out d --name n [--n_artery N] [--every 2] [--fps 12]
+       [--rotate [--turns 1]]
 """
 import argparse
 import json
@@ -19,6 +22,7 @@ from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 
 ART, VEIN, GHOST = np.array([0.698, 0.094, 0.169]), np.array([0.129, 0.400, 0.675]), np.array([0.70, 0.70, 0.70])
+ART_DARK, VEIN_DARK, GHOST_DARK = np.array([0.93, 0.25, 0.30]), np.array([0.30, 0.60, 1.00]), np.array([0.55, 0.55, 0.58])   # page, dark theme
 LIT, HPX = 0.08, 520
 
 
@@ -72,6 +76,55 @@ def render_view(meshes, att, scale, cam, frames):
     return imgs
 
 
+def rotate_about(vec, axis, ang):
+    """Rodrigues rotation of vec about the unit axis by ang radians."""
+    return vec * np.cos(ang) + np.cross(axis, vec) * np.sin(ang) + axis * np.dot(axis, vec) * (1 - np.cos(ang))
+
+
+def render_rotating(meshes, att, scale, cam, frames, turns=1.0, hpx=480):
+    """--rotate: one view that starts at the lateral camera and turns `turns` times about the head's vertical (the detector's up)
+    over the rollout. Only filled vessels are drawn (contrast / scale > LIT), on black, colored as on the project page's dark theme."""
+    U = cam[2] / np.linalg.norm(cam[2])
+    V = -cam[3] / np.linalg.norm(cam[3])
+    dop0 = np.cross(V, U)
+    allp = np.concatenate([np.asarray(m.points) for m, _ in meshes.values()])
+    hv = allp @ V
+    C = allp.mean(0)
+    C = C - (C @ V) * V + (hv.min() + hv.max()) / 2 * V                 # horizontal centroid, vertical box center
+    radial = np.linalg.norm((allp - C) - np.outer((allp - C) @ V, V), axis=1)
+    half_w, half_h = float(radial.max()) + 3.0, float(np.ptp(hv)) / 2 + 3.0
+    W = int(round(hpx * half_w / half_h)) // 2 * 2
+    imgs = []
+    for k, f in enumerate(frames):
+        dop = rotate_about(dop0, V, 2 * np.pi * turns * k / max(len(frames), 1))
+        pl = pv.Plotter(off_screen=True, window_size=(W, hpx), lighting="none")
+        pl.set_background("black")
+        for name, base in (("vein", VEIN_DARK), ("artery", ART_DARK)):
+            if name not in meshes:
+                continue
+            m, nn = meshes[name]
+            w = np.clip(att[f, nn] / scale[name], 0, 1)
+            lit = w > LIT
+            if lit.sum() < 3:
+                continue
+            ww = (0.6 + 0.4 * w)[:, None]
+            m = m.copy()
+            m.point_data["rgb"] = np.round(((1 - ww) * GHOST_DARK + ww * base) * 255).astype(np.uint8)
+            sub = m.extract_points(np.flatnonzero(lit), adjacent_cells=True).extract_surface()     # any lit corner: no pinholes at the front
+            if sub.n_cells == 0:
+                continue
+            pl.add_mesh(sub, scalars="rgb", rgb=True, smooth_shading=True, specular=0.3, specular_power=20, ambient=0.2, diffuse=0.85)
+        pl.add_light(pv.Light(position=(0.35, 0.55, 1.0), focal_point=(0, 0, 0), intensity=1.0, light_type="camera light"))
+        pl.add_light(pv.Light(position=(0, 0, 1.0), focal_point=(0, 0, 0), intensity=0.4, light_type="camera light"))
+        c = pl.camera
+        c.SetParallelProjection(True); c.SetFocalPoint(*C); c.SetPosition(*(C - 800.0 * dop)); c.SetViewUp(*V)
+        c.SetParallelScale(half_h); c.SetClippingRange(1.0, 3000.0)
+        pl.enable_anti_aliasing("ssaa")
+        imgs.append(pl.screenshot(return_img=True))
+        pl.close()
+    return imgs
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pred")
@@ -82,6 +135,8 @@ def main():
     ap.add_argument("--every", type=int, default=2, help="use every k-th saved state")
     ap.add_argument("--fps", type=float, default=12)
     ap.add_argument("--title", default="")
+    ap.add_argument("--rotate", action="store_true", help="one rotating view of the filled vessels only, on black")
+    ap.add_argument("--turns", type=float, default=1.0, help="--rotate: full turns over the rollout")
     a = ap.parse_args()
     z = np.load(a.pred)
     att = np.clip(z["att"].astype(np.float32), 0, None)
@@ -96,14 +151,22 @@ def main():
     cams = np.load(a.domain)["cams"]
     frames = list(range(a.every - 1, len(att), a.every))
     times = np.asarray(z["time_s"], float) if "time_s" in z.files else (np.arange(len(att)) + 1) * 0.5 / 128   # no time_s: every NCA step, K = 128 per 0.5 s
-    views = [render_view(meshes, att, scale, cams[i], frames) for i in (0, 1)]
     out = Path(a.out); fd = out / f"{a.name}_frames"; fd.mkdir(parents=True, exist_ok=True)
     try:
         font = ImageFont.truetype("DejaVuSans.ttf", 20)
     except OSError:
         font = ImageFont.load_default()
     gif = []
-    for k, f in enumerate(frames):
+    if a.rotate:
+        imgs = render_rotating(meshes, att, scale, cams[0], frames, turns=a.turns)
+        for k, f in enumerate(frames):
+            im = Image.fromarray(imgs[k])
+            im.save(fd / f"rot_{k:03d}.png")
+            d = ImageDraw.Draw(im)
+            d.text((12, 10), f"{a.title}   t = {times[f]:.2f} s".strip(), fill=(235, 235, 235), font=font)
+            gif.append(im.convert("RGB").convert("P", palette=Image.ADAPTIVE, colors=128))
+    views = [] if a.rotate else [render_view(meshes, att, scale, cams[i], frames) for i in (0, 1)]
+    for k, f in enumerate(frames if not a.rotate else []):
         L, P = Image.fromarray(views[0][k]), Image.fromarray(views[1][k])
         L.save(fd / f"lat_{k:03d}.png"); P.save(fd / f"pa_{k:03d}.png")
         canvas = Image.new("RGB", (L.width + P.width + 30, HPX + 40), "white")

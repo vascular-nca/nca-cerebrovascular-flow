@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,6 +10,7 @@
 </head>
 <body>
 <header class="hero">
+  <button id="theme" class="theme-toggle" aria-label="Switch color theme">Light theme</button>
   <h1>Modeling cerebrovascular flow using neural cellular automata</h1>
   <p class="authors">Anonymous authors (under double-blind review)</p>
   <nav class="links">
@@ -34,7 +35,8 @@
 <section id="viewer">
   <h2>Grow a vascular tree</h2>
   <p class="narrow">Pick a patient, press play, and drag to rotate. Red: contrast in arteries. Blue: contrast in veins.
-    Gray: vessels contrast has not reached yet. The time axis is the patient's DSA clock.</p>
+    Unfilled vessels are hidden; turn them on for the injected side (the NCA domain) or for the whole brain (both hemispheres).
+    The time axis is the patient's DSA clock.</p>
   <div class="viewer-wrap">
     <div class="controls">
       <label>Patient
@@ -58,7 +60,8 @@
       <span class="sep"></span>
       <label><input type="checkbox" id="show-art" checked> Arteries</label>
       <label><input type="checkbox" id="show-vein" checked> Veins</label>
-      <label><input type="checkbox" id="show-ghost" checked> Unfilled vessels</label>
+      <label><input type="checkbox" id="show-ghost"> Unfilled: injected side</label>
+      <label><input type="checkbox" id="show-ctx"> Unfilled: whole brain</label>
       <label>Point size <input id="psize" type="range" min="0.5" max="3" step="0.1" value="1.4"></label>
     </div>
     <div class="stage">
@@ -76,6 +79,7 @@
       </aside>
     </div>
     <p id="pinfo" class="small"></p>
+    <p id="loadstate" class="small mono" aria-live="polite"></p>
   </div>
 </section>
 

@@ -7,8 +7,8 @@ Interactive project page: <https://vascular-nca.github.io/nca-cerebrovascular-fl
   <img src="assets/isles_p1.gif" width="49%" alt="ISLES'24 patient 1: arteries and veins">
   <img src="assets/tair_00024.gif" width="49%" alt="TAIR patient 00024: arteries">
 </p>
-<p align="center"><sub>Fitted NCA rollouts, lateral and posteroanterior views. Left: ISLES'24 patient 1 (CTA vessel domain), arteries (red) then
-veins (blue). Right: TAIR patient 00024 (TOF-MRA vessel domain), arteries only.</sub></p>
+<p align="center"><sub>Fitted NCA rollouts, filled vessels only, turning about the vertical axis as the contrast fills. Left: ISLES'24 patient 1
+(CTA vessel domain), arteries (red) then veins (blue). Right: TAIR patient 00024 (TOF-MRA vessel domain), arteries only.</sub></p>
 
 Given a 3D vessel segmentation (CTA or TOF-MRA) and a registered biplane digital subtraction angiogram (DSA), a 3D neural cellular
 automaton (NCA) grows the contrast through the vessel tree from the injected carotid. It is fitted so that its projections reproduce

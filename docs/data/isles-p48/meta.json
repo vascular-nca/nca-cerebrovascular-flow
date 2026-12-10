@@ -1,6 +1,7 @@
 {
  "title": "ISLES'24 patient 48",
  "dataset": "ISLES'24 (CTA)",
+ "format": 2,
  "step": 0.5,
  "origin": [
   -100.0,
@@ -94,6 +95,34 @@
   4.9375,
   5.0
  ],
+ "chunks": [
+  {
+   "file": "atten_0.bin",
+   "first": 0,
+   "frames": 16
+  },
+  {
+   "file": "atten_1.bin",
+   "first": 16,
+   "frames": 16
+  },
+  {
+   "file": "atten_2.bin",
+   "first": 32,
+   "frames": 16
+  },
+  {
+   "file": "atten_3.bin",
+   "first": 48,
+   "frames": 16
+  },
+  {
+   "file": "atten_4.bin",
+   "first": 64,
+   "frames": 16
+  }
+ ],
+ "n_context": 117567,
  "scale": {
   "artery": 0.8310546875,
   "vein": 0.21826171875
@@ -135,15 +164,19 @@
    ]
   }
  },
- "png_w": 2048,
  "center": [
   -24.17,
   -1.44,
   21.42
  ],
  "bytes": {
-  "points": 764819,
-  "label": 506,
-  "atten": 10949528
+  "points": 1438726,
+  "label": 1680,
+  "atten_0": 355995,
+  "atten_1": 1028246,
+  "atten_2": 1193458,
+  "atten_3": 1798795,
+  "atten_4": 2115587,
+  "context": 277244
  }
 }

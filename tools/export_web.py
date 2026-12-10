@@ -1,32 +1,31 @@
-"""Export one rollout for the project page (docs/): voxel positions, compartment labels and per-frame contrast, packed as bytes in
-lossless PNGs (3 bytes per pixel, alpha 255; the page decodes them without color management).
+"""Export one rollout for the project page (docs/): voxel positions, compartment labels and per-frame contrast as gzip-compressed
+little-endian binaries, so the page can start playing after the first chunk of frames (see docs/DATA_FORMAT.md).
 
-  points.png   int16 voxel indices (i, j, k) on the 0.5 mm grid, reached voxels first (contrast > 0.05 at some time), then the rest
-  label.png    uint8 per reached voxel: 1 artery, 2 vein
-  atten.png    uint8 (T, n_reached), frame-major: contrast / scale of its compartment (scale = 95th percentile of contrast > 0.02)
-  meta.json    grid origin + step, counts, frame times, per-compartment scale, view axes (lateral and PA camera directions)
+  points.bin     int16 (n, 3) voxel indices (i, j, k) on the 0.5 mm grid relative to meta.origin; reached voxels first (contrast > 0.05
+                 at some time, ordered by the frame they first pass it), then the rest of the domain
+  label.bin      uint8 per reached voxel: 1 artery, 2 vein
+  atten_<c>.bin  uint8 (frames of chunk c, n_reached): contrast / scale of its compartment (scale = 95th percentile of contrast > 0.02),
+                 time-differenced within the chunk: the first frame as is, then each frame minus the previous one (mod 256)
+  context.bin    optional int16 (m, 3): whole-segmentation vessel cells outside the domain (tools/vessel_cells.py), same indexing
+  meta.json      grid origin + step, counts, frame times, chunking, per-compartment scale, view axes (lateral and PA directions)
 Optional --frames <score frames npz> (experiments/tair/eval/score.py --save_frames): DSA and model projections at the DSA frames, saved as
 dsa_<view>_<j>.png / model_<view>_<j>.png (256 px), shown next to the 3D view.
 Usage: export_web.py <smooth_pred.npz> --domain <domain npz> --out docs/data/<id> --title t --dataset ISLES|TAIR [--n_artery N]
-       [--every 4] [--frames f.npz]
+       [--every 4] [--chunk 16] [--context cells.npz] [--frames f.npz]
 """
 import argparse
+import gzip
 import json
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-PNG_W, REACH_THR = 2048, 0.05
+REACH_THR = 0.05
 
 
-def png_bytes(path, raw):
-    b = np.frombuffer(raw, np.uint8)
-    rows = max(int(np.ceil(len(b) / (3 * PNG_W))), 1)
-    pad = np.zeros(rows * PNG_W * 3, np.uint8)
-    pad[:len(b)] = b
-    rgba = np.concatenate([pad.reshape(rows, PNG_W, 3), np.full((rows, PNG_W, 1), 255, np.uint8)], 2)
-    Image.fromarray(rgba, "RGBA").save(path, compress_level=9)
+def write_gz(path, arr):
+    path.write_bytes(gzip.compress(np.ascontiguousarray(arr).astype(arr.dtype.newbyteorder("<")).tobytes(), 9, mtime=0))
     return path.stat().st_size
 
 
@@ -45,6 +44,8 @@ def main():
     ap.add_argument("--dataset", required=True)
     ap.add_argument("--n_artery", type=int, default=None)
     ap.add_argument("--every", type=int, default=4)
+    ap.add_argument("--chunk", type=int, default=16, help="frames per atten file; the page plays once the first one is loaded")
+    ap.add_argument("--context", default=None, help="tools/vessel_cells.py output on the same grid")
     ap.add_argument("--frames", default=None)
     a = ap.parse_args()
     z = np.load(a.pred)
@@ -57,8 +58,11 @@ def main():
     n = len(ijk)
     na = a.n_artery if a.n_artery is not None else int(z["n_artery"]) if "n_artery" in z.files else n
     label = np.where(np.arange(n) < na, 1, 2).astype(np.uint8)
-    reached = att.max(0) > REACH_THR
-    order = np.r_[np.flatnonzero(reached), np.flatnonzero(~reached)]
+    above = att > REACH_THR
+    reached = above.any(0)
+    first = np.where(reached, above.argmax(0), len(att))
+    rch = np.flatnonzero(reached)
+    order = np.r_[rch[np.argsort(first[rch], kind="stable")], np.flatnonzero(~reached)]
     nr = int(reached.sum())
     scale = {}
     q = np.zeros((len(sel), nr), np.uint8)
@@ -71,18 +75,37 @@ def main():
         q[:, m] = np.round(np.clip(v[sel] / scale[name], 0, 1) * 255).astype(np.uint8)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    sizes = dict(points=png_bytes(out / "points.png", np.ascontiguousarray(ijk[order].astype(np.int16)).tobytes()),
-                 label=png_bytes(out / "label.png", label[order[:nr]].tobytes()),
-                 atten=png_bytes(out / "atten.png", np.ascontiguousarray(q).tobytes()))
+    for old in list(out.glob("*.png")) + list(out.glob("*.bin")):      # earlier exports (incl. the PNG-packed format)
+        old.unlink()
+    sizes = dict(points=write_gz(out / "points.bin", ijk[order].astype(np.int16)),
+                 label=write_gz(out / "label.bin", label[order[:nr]]))
+    chunks = []
+    for c, s in enumerate(range(0, len(sel), a.chunk)):
+        blk = q[s:s + a.chunk]
+        d = blk.copy()
+        d[1:] = blk[1:] - blk[:-1]                                        # uint8: wraps mod 256, the page adds back the same way
+        sizes[f"atten_{c}"] = write_gz(out / f"atten_{c}.bin", d)
+        chunks.append(dict(file=f"atten_{c}.bin", first=int(s), frames=int(len(blk))))
+    n_ctx = 0
+    if a.context:
+        cz = np.load(a.context)
+        assert np.allclose(cz["grid_lo"], lo) and float(cz["grid_step"]) == step, "context grid differs from the rollout grid"
+        cij = cz["ijk"].astype(np.int64)
+        off = np.minimum(cij.min(0), 0)
+        dims = np.maximum(cij.max(0), ijk.max(0)) - off + 1
+        inside = np.isin(np.ravel_multi_index(tuple((cij - off).T), dims), np.ravel_multi_index(tuple((ijk - off).T), dims))
+        ctx = cij[~inside]
+        n_ctx = int(len(ctx))
+        sizes["context"] = write_gz(out / "context.bin", ctx.astype(np.int16))
     cams = np.load(a.domain)["cams"]
     views = {}
     for i, vn in ((0, "lat"), (1, "pa")):
         U = cams[i][2] / np.linalg.norm(cams[i][2])
         V = -cams[i][3] / np.linalg.norm(cams[i][3])
         views[vn] = dict(right=U.round(5).tolist(), up=V.round(5).tolist(), toward_viewer=(-np.cross(V, U)).round(5).tolist())
-    meta = dict(title=a.title, dataset=a.dataset, step=step, origin=lo.tolist(), n=n, n_reached=nr,
+    meta = dict(title=a.title, dataset=a.dataset, format=2, step=step, origin=lo.tolist(), n=n, n_reached=nr,
                 n_artery=int((label[order[:nr]] == 1).sum()), n_vein=int((label[order[:nr]] == 2).sum()), frames=int(len(sel)),
-                time_s=[round(float(t), 4) for t in times[sel]], scale=scale, lit=0.08, views=views, png_w=PNG_W,
+                time_s=[round(float(t), 4) for t in times[sel]], chunks=chunks, n_context=n_ctx, scale=scale, lit=0.08, views=views,
                 center=(lo + ijk[order[:nr]].mean(0) * step).round(2).tolist())
     if a.frames:
         f = np.load(a.frames)
@@ -95,7 +118,9 @@ def main():
                 gray_png(out / f"model_{vn}_{j:02d}.png", prd[j], gain)
     meta["bytes"] = sizes
     (out / "meta.json").write_text(json.dumps(meta, indent=1))
-    print(f"{a.title}: {nr} reached of {n} voxels, {len(sel)} frames; PNG MB {({k: round(v / 1e6, 2) for k, v in sizes.items()})}", flush=True)
+    first_mb = (sizes["points"] + sizes["label"] + sizes["atten_0"]) / 1e6
+    print(f"{a.title}: {nr} reached of {n} voxels, {len(sel)} frames in {len(chunks)} chunks, {n_ctx} context cells; "
+          f"MB to first play {first_mb:.2f}, total {sum(sizes.values()) / 1e6:.2f}", flush=True)
 
 
 if __name__ == "__main__":
