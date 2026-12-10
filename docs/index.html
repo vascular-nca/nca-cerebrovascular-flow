@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural cellular automata for 3D contrast flow from biplane DSA</title>
+<meta name="description" content="Interactive 3D contrast-flow reconstructions: a neural cellular automaton grows contrast through a CTA or MRA vessel tree, fitted to biplane DSA.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports": {"three": "./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<header class="hero">
+  <h1>Neural cellular automata for 3D contrast flow from biplane DSA</h1>
+  <p class="authors">Anonymous authors (under double-blind review)</p>
+  <nav class="links">
+    <a id="link-code" href="#code">Code</a>
+    <a href="#method">Method</a>
+    <a href="#viewer">Interactive viewer</a>
+    <a href="#results">Results</a>
+  </nav>
+</header>
+
+<main>
+<section id="abstract" class="narrow">
+  <p>
+    Digital subtraction angiography (DSA) shows how contrast moves through the brain's vessels, but only as two 2D projections.
+    We reconstruct that flow in 3D. A neural cellular automaton (NCA) lives on the vessel tree segmented from a CTA or MRA scan:
+    contrast enters at the internal carotid artery and every voxel decides, from its neighbors alone, when it fills and when it washes out.
+    The NCA is fitted so that its rendered projections match the patient's biplane DSA. A second, tissue-fed stage carries contrast
+    through the brain parenchyma into the veins.
+  </p>
+</section>
+
+<section id="viewer">
+  <h2>Grow a vascular tree</h2>
+  <p class="narrow">Pick a patient, press play, and drag to rotate. Red: contrast in arteries. Blue: contrast in veins.
+    Gray: vessels contrast has not reached yet. The time axis is the patient's DSA clock.</p>
+  <div class="viewer-wrap">
+    <div class="controls">
+      <label>Patient
+        <select id="patient"></select>
+      </label>
+      <button id="play" class="primary" aria-label="Play or pause">Play</button>
+      <label class="grow">Time
+        <input id="time" type="range" min="0" max="1000" value="0" step="1">
+      </label>
+      <span id="tlabel" class="mono">0.00 s</span>
+      <label>Speed
+        <select id="speed">
+          <option value="0.25">0.25x</option><option value="0.5" selected>0.5x</option><option value="1">1x</option><option value="2">2x</option>
+        </select>
+      </label>
+    </div>
+    <div class="controls secondary">
+      <span>View</span>
+      <button data-view="lat">Lateral</button>
+      <button data-view="pa">PA</button>
+      <span class="sep"></span>
+      <label><input type="checkbox" id="show-art" checked> Arteries</label>
+      <label><input type="checkbox" id="show-vein" checked> Veins</label>
+      <label><input type="checkbox" id="show-ghost" checked> Unfilled vessels</label>
+      <label>Point size <input id="psize" type="range" min="0.5" max="3" step="0.1" value="1.4"></label>
+    </div>
+    <div class="stage">
+      <div id="canvas-box"><canvas id="c3d"></canvas><div id="loading">Loading...</div></div>
+      <aside id="dsa-panel" hidden>
+        <h3>DSA vs model projection</h3>
+        <p class="small">Nearest DSA frame to the current time. Model: the NCA's 3D contrast rendered through the registered cameras.</p>
+        <div class="dsa-grid">
+          <figure><img id="dsa-lat" alt="DSA, lateral view"><figcaption>DSA, lateral</figcaption></figure>
+          <figure><img id="model-lat" alt="Model, lateral view"><figcaption>Model, lateral</figcaption></figure>
+          <figure><img id="dsa-pa" alt="DSA, PA view"><figcaption>DSA, PA</figcaption></figure>
+          <figure><img id="model-pa" alt="Model, PA view"><figcaption>Model, PA</figcaption></figure>
+        </div>
+        <p id="dsa-frame" class="small mono"></p>
+      </aside>
+    </div>
+    <p id="pinfo" class="small"></p>
+  </div>
+</section>
+
+<section id="method" class="narrow">
+  <h2>Method</h2>
+  <ol>
+    <li><b>Vessel domain.</b> The vessel tree is segmented from CTA (ISLES'24) or TOF-MRA (TAIR) and sampled on a 0.5 mm voxel grid.
+      Only vessels a single carotid injection can fill are kept, and broken-off pieces that the DSA shows filled are reconnected by tube bridges.</li>
+    <li><b>Registration.</b> Each DSA view is registered to the scan, so a 3D contrast state can be rendered as the two DSA images.</li>
+    <li><b>Arterial NCA.</b> An 8-channel cellular automaton updates every voxel from its neighbors; contrast can only move along connected
+      vessels from the injection site. It runs on the real time axis (128 steps per 0.5 s) and is fitted to the DSA frames.</li>
+    <li><b>Tissue and veins.</b> Distal arteries feed brain tissue parcels, which drain into nearby veins; a second NCA carries contrast
+      through the veins. Arteries and veins are combined into one 3D rollout.</li>
+  </ol>
+</section>
+
+<section id="results" class="narrow">
+  <h2>Results</h2>
+  <p>Agreement of the fitted projections with the DSA (median over patients, in-sample fit; full tables in the paper and the code):</p>
+  <table class="results">
+    <thead><tr><th></th><th>ISLES'24, CTA (n = 39)<br><span class="small">arteries, PA / lateral</span></th><th>TAIR, TOF-MRA (n = 11)<br><span class="small">arteries, PA / lateral</span></th></tr></thead>
+    <tbody>
+      <tr><td>Dice</td><td>0.73 / 0.68</td><td>0.86 / 0.84</td></tr>
+      <tr><td>clDice</td><td>0.77 / 0.72</td><td>0.80 / 0.77</td></tr>
+      <tr><td>Curve correlation</td><td>0.80 / 0.74</td><td>0.95 / 0.93</td></tr>
+    </tbody>
+  </table>
+  <p>On ten phantoms with known 3D flow (medians over phantoms): the mean absolute error of the voxel arrival times is 0.129 s,
+    about a quarter of the DSA frame interval; the Spearman rank correlation between predicted and true arrival times is 0.961;
+    and the time-to-peak error is 0.169 s.</p>
+  <p class="small">The two datasets are reported separately: they differ in modality, frames used (TAIR: arterial phase only) and model stages.</p>
+</section>
+
+<section id="code" class="narrow">
+  <h2>Code</h2>
+  <p>Training, data preparation and evaluation code, with a runnable TAIR example: <a id="repo-url" href="#">repository (link added after review)</a>.</p>
+  <p class="small">ISLES'24 DSA images were provided by a collaborator and cannot be redistributed, so ISLES patients are shown in 3D only.
+    TAIR data is public; the viewer shows its DSA next to the model.</p>
+</section>
+</main>
+
+<footer><p class="small">Anonymous submission. Rendering: three.js (MIT license).</p></footer>
+<script type="module" src="viewer.js"></script>
+</body>
+</html>

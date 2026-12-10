@@ -1,0 +1,32 @@
+[
+ {
+  "group": "ISLES'24: CTA + biplane DSA (3D only)",
+  "title": "ISLES'24 patient 1 (paper figure)",
+  "path": "data/isles-p1"
+ },
+ {
+  "group": "ISLES'24: CTA + biplane DSA (3D only)",
+  "title": "ISLES'24 patient 48",
+  "path": "data/isles-p48"
+ },
+ {
+  "group": "ISLES'24: CTA + biplane DSA (3D only)",
+  "title": "ISLES'24 patient 25",
+  "path": "data/isles-p25"
+ },
+ {
+  "group": "TAIR: TOF-MRA + biplane DSA (arteries)",
+  "title": "TAIR patient 00024 (paper figure)",
+  "path": "data/tair-00024"
+ },
+ {
+  "group": "TAIR: TOF-MRA + biplane DSA (arteries)",
+  "title": "TAIR patient 00141",
+  "path": "data/tair-00141"
+ },
+ {
+  "group": "TAIR: TOF-MRA + biplane DSA (arteries)",
+  "title": "TAIR patient 00097",
+  "path": "data/tair-00097"
+ }
+]

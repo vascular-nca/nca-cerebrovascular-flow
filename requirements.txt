@@ -1,0 +1,13 @@
+# Python 3.10; versions used for the paper (newer versions should work)
+torch==2.5.1            # CUDA build recommended for training
+numpy==2.2.6
+scipy==1.15.3
+nibabel==5.4.2
+scikit-image==0.25.2
+pandas==2.3.3
+matplotlib==3.10.9
+pillow==12.3.0
+wandb==0.28.2           # optional: training logs when --wandb_project is given
+diffdrr==0.6.1          # camera construction from registration poses (data preparation only)
+opencv-python-headless  # TAIR video frames (data preparation only)
+pyvista==0.49.0         # rollout GIF rendering (tools/render_rollout.py only)
