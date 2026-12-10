@@ -9,7 +9,7 @@ of its corners is lit). Views look along each camera's detector normal (parallel
 projection) with the detector's orientation, so they match the DSA images.
 Needs pyvista (offscreen rendering). Writes <out>/<name>.gif and <out>/<name>_frames/<view>_<k>.png (rot_<k>.png with --rotate).
 Usage: render_rollout.py <smooth_pred.npz> --domain <artery domain npz (cameras)> --out d --name n [--n_artery N] [--every 2] [--fps 12]
-       [--rotate [--turns 1]]
+       [--rotate [--turns 1] [--size 560x460]]
 """
 import argparse
 import json
@@ -81,19 +81,20 @@ def rotate_about(vec, axis, ang):
     return vec * np.cos(ang) + np.cross(axis, vec) * np.sin(ang) + axis * np.dot(axis, vec) * (1 - np.cos(ang))
 
 
-def render_rotating(meshes, att, scale, cam, frames, turns=1.0, hpx=480):
+def render_rotating(meshes, att, scale, cam, frames, turns=1.0, size=(560, 460)):
     """--rotate: one view that starts at the lateral camera and turns `turns` times about the head's vertical (the detector's up)
     over the rollout. Only filled vessels are drawn (contrast / scale > LIT), on black, colored as on the project page's dark theme."""
     U = cam[2] / np.linalg.norm(cam[2])
     V = -cam[3] / np.linalg.norm(cam[3])
     dop0 = np.cross(V, U)
-    allp = np.concatenate([np.asarray(m.points) for m, _ in meshes.values()])
+    allp = np.concatenate([np.asarray(m.points)[(att[frames][:, nn] / scale[k] > LIT).any(0)] for k, (m, nn) in meshes.items()])   # frame what is drawn
     hv = allp @ V
     C = allp.mean(0)
     C = C - (C @ V) * V + (hv.min() + hv.max()) / 2 * V                 # horizontal centroid, vertical box center
     radial = np.linalg.norm((allp - C) - np.outer((allp - C) @ V, V), axis=1)
     half_w, half_h = float(radial.max()) + 3.0, float(np.ptp(hv)) / 2 + 3.0
-    W = int(round(hpx * half_w / half_h)) // 2 * 2
+    W, hpx = size
+    view_half_h = max(half_h, half_w * hpx / W)                          # fit the widest turn and the full height in a fixed frame
     imgs = []
     for k, f in enumerate(frames):
         dop = rotate_about(dop0, V, 2 * np.pi * turns * k / max(len(frames), 1))
@@ -118,7 +119,7 @@ def render_rotating(meshes, att, scale, cam, frames, turns=1.0, hpx=480):
         pl.add_light(pv.Light(position=(0, 0, 1.0), focal_point=(0, 0, 0), intensity=0.4, light_type="camera light"))
         c = pl.camera
         c.SetParallelProjection(True); c.SetFocalPoint(*C); c.SetPosition(*(C - 800.0 * dop)); c.SetViewUp(*V)
-        c.SetParallelScale(half_h); c.SetClippingRange(1.0, 3000.0)
+        c.SetParallelScale(view_half_h); c.SetClippingRange(1.0, 3000.0)
         pl.enable_anti_aliasing("ssaa")
         imgs.append(pl.screenshot(return_img=True))
         pl.close()
@@ -137,6 +138,7 @@ def main():
     ap.add_argument("--title", default="")
     ap.add_argument("--rotate", action="store_true", help="one rotating view of the filled vessels only, on black")
     ap.add_argument("--turns", type=float, default=1.0, help="--rotate: full turns over the rollout")
+    ap.add_argument("--size", default="560x460", help="--rotate: frame size WxH in pixels (same for every GIF)")
     a = ap.parse_args()
     z = np.load(a.pred)
     att = np.clip(z["att"].astype(np.float32), 0, None)
@@ -153,17 +155,17 @@ def main():
     times = np.asarray(z["time_s"], float) if "time_s" in z.files else (np.arange(len(att)) + 1) * 0.5 / 128   # no time_s: every NCA step, K = 128 per 0.5 s
     out = Path(a.out); fd = out / f"{a.name}_frames"; fd.mkdir(parents=True, exist_ok=True)
     try:
-        font = ImageFont.truetype("DejaVuSans.ttf", 20)
+        font, small = ImageFont.truetype("DejaVuSans.ttf", 20), ImageFont.truetype("DejaVuSans.ttf", 16)
     except OSError:
-        font = ImageFont.load_default()
+        font = small = ImageFont.load_default()
     gif = []
     if a.rotate:
-        imgs = render_rotating(meshes, att, scale, cams[0], frames, turns=a.turns)
+        imgs = render_rotating(meshes, att, scale, cams[0], frames, turns=a.turns, size=tuple(int(v) for v in a.size.split("x")))
         for k, f in enumerate(frames):
             im = Image.fromarray(imgs[k])
             im.save(fd / f"rot_{k:03d}.png")
             d = ImageDraw.Draw(im)
-            d.text((12, 10), f"{a.title}   t = {times[f]:.2f} s".strip(), fill=(235, 235, 235), font=font)
+            d.text((12, 10), f"t = {times[f]:.2f} s", fill=(150, 150, 150), font=small)       # the README caption names the patient
             gif.append(im.convert("RGB").convert("P", palette=Image.ADAPTIVE, colors=128))
     views = [] if a.rotate else [render_view(meshes, att, scale, cams[i], frames) for i in (0, 1)]
     for k, f in enumerate(frames if not a.rotate else []):
