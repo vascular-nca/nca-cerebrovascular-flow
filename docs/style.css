@@ -47,6 +47,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .dsa-grid figure { margin: 0; }
 .dsa-grid img { width: 100%; aspect-ratio: 1; display: block; background: var(--thumb); border-radius: 4px; }
 .dsa-grid figcaption { font-size: 0.75rem; color: var(--muted); text-align: center; }
+.dsa-note { margin: 8px 0 0; padding: 6px 8px; border-left: 3px solid var(--accent); background: var(--panel); }
 #pinfo { margin: 8px 2px 0; }
 #loadstate { margin: 2px 2px 0; min-height: 1.2em; }
 .controls label:has(input:disabled) { opacity: 0.5; }

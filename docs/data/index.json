@@ -1,16 +1,16 @@
 [
  {
-  "group": "ISLES'24: CTA + biplane DSA (3D only)",
+  "group": "ISLES'24: CTA + biplane DSA (arteries + veins)",
   "title": "ISLES'24 patient 1 (paper figure)",
   "path": "data/isles-p1"
  },
  {
-  "group": "ISLES'24: CTA + biplane DSA (3D only)",
+  "group": "ISLES'24: CTA + biplane DSA (arteries + veins)",
   "title": "ISLES'24 patient 48",
   "path": "data/isles-p48"
  },
  {
-  "group": "ISLES'24: CTA + biplane DSA (3D only)",
+  "group": "ISLES'24: CTA + biplane DSA (arteries + veins)",
   "title": "ISLES'24 patient 25",
   "path": "data/isles-p25"
  },

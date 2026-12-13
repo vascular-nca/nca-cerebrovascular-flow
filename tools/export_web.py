@@ -11,7 +11,7 @@ little-endian binaries, so the page can start playing after the first chunk of f
 Optional --frames <score frames npz> (experiments/tair/eval/score.py --save_frames): DSA and model projections at the DSA frames, saved as
 dsa_<view>_<j>.png / model_<view>_<j>.png (256 px), shown next to the 3D view.
 Usage: export_web.py <smooth_pred.npz> --domain <domain npz> --out docs/data/<id> --title t --dataset ISLES|TAIR [--n_artery N]
-       [--every 4] [--chunk 16] [--context cells.npz] [--frames f.npz]
+       [--every 4] [--chunk 16] [--context cells.npz] [--frames f.npz] [--blank_dsa lat:x0,y0,x1,y1]
 """
 import argparse
 import gzip
@@ -29,9 +29,11 @@ def write_gz(path, arr):
     return path.stat().st_size
 
 
-def gray_png(path, a, gain, size=256):
+def gray_png(path, a, gain, size=256, blank=()):
     """Contrast as a DSA-style image: dark vessels on a light background (value * gain clipped to 1, inverted)."""
     im = Image.fromarray(np.round((1 - np.clip(a * gain, 0, 1)) * 255).astype(np.uint8), "L").resize((size, size), Image.LANCZOS)
+    for box in blank:
+        im.paste(255, box)
     im.save(path, optimize=True)
 
 
@@ -47,6 +49,8 @@ def main():
     ap.add_argument("--chunk", type=int, default=16, help="frames per atten file; the page plays once the first one is loaded")
     ap.add_argument("--context", default=None, help="tools/vessel_cells.py output on the same grid")
     ap.add_argument("--frames", default=None)
+    ap.add_argument("--blank_dsa", action="append", default=[], metavar="VIEW:X0,Y0,X1,Y1",
+                    help="blank a box (256 px image coordinates) in every DSA image of a view, e.g. lettering on equipment")
     a = ap.parse_args()
     z = np.load(a.pred)
     att = np.clip(z["att"].astype(np.float32), 0, None)
@@ -113,8 +117,9 @@ def main():
         for vn in ("lat", "pa"):
             tgt, prd = f[f"tgt_{vn}"].astype(np.float32), f[f"pred_{vn}"].astype(np.float32)   # float32: a float16 percentile overflows
             gain = 1.0 / max(float(np.percentile(tgt, 99.5)), 1e-3)     # same gain for DSA and model: one shared scale
+            blank = [tuple(int(x) for x in b.split(":")[1].split(",")) for b in a.blank_dsa if b.split(":")[0] == vn]
             for j in range(len(f["times_s"])):
-                gray_png(out / f"dsa_{vn}_{j:02d}.png", tgt[j], gain)
+                gray_png(out / f"dsa_{vn}_{j:02d}.png", tgt[j], gain, blank=blank)
                 gray_png(out / f"model_{vn}_{j:02d}.png", prd[j], gain)
     meta["bytes"] = sizes
     (out / "meta.json").write_text(json.dumps(meta, indent=1))

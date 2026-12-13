@@ -131,7 +131,7 @@ async function loadPatient(entry) {
   const tEnd = meta.time_s[meta.time_s.length - 1];
   $("pinfo").textContent = `${meta.title}: ${meta.dataset}. ${meta.n_artery.toLocaleString()} artery` +
     (meta.n_vein ? ` and ${meta.n_vein.toLocaleString()} vein` : "") + ` voxels reached (0.5 mm), ${tEnd.toFixed(2)} s of flow.` +
-    (meta.dsa ? " TAIR frames are placed 0.5 s apart on the model clock, as in training." : "");
+    (meta.dataset.startsWith("TAIR") ? " TAIR frames are placed 0.5 s apart on the model clock, as in training." : "");
   $("show-ctx").disabled = !meta.n_context;
   setView("lat");
   setTime(0);

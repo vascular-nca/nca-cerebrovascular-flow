@@ -66,8 +66,8 @@ python experiments/tair/eval/table.py scores_tair
 
 ### ISLES'24 (CTA)
 
-The [ISLES'24](https://isles-24.grand-challenge.org/) CTA images are public; the matching DSA came from a collaborator and cannot be
-redistributed, so the pipeline is released without that data. Vessel labels come from the
+The [ISLES'24](https://isles-24.grand-challenge.org/) CTA images are public; the matching DSA came from a collaborator and is not
+released (the project page shows downsampled previews, with permission, not suitable for research use). Vessel labels come from the
 [SemanticVessel](https://github.com/alceballosa/robust-vessel-segmentation) CTA model (classes 1-21 arteries, 22 veins).
 
 ```bash
