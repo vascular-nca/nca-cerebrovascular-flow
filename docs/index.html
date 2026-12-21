@@ -34,7 +34,8 @@
 
 <section id="viewer">
   <h2>Grow a vascular tree</h2>
-  <p class="narrow">Pick a patient, press play, and drag to rotate. Red: contrast in arteries. Blue: contrast in veins.
+  <p class="narrow">Pick a patient and press Play. Click and drag the vessels in the 3D view to rotate them, and scroll to zoom.
+    Red: contrast in arteries. Blue: contrast in veins.
     Unfilled vessels are hidden; turn them on for the injected side (the NCA domain) or for the whole brain (both hemispheres).
     The time axis is the patient's DSA clock.</p>
   <div class="viewer-wrap">
@@ -88,7 +89,8 @@
   <h2>Method</h2>
   <ol>
     <li><b>Vessel domain.</b> The vessel tree is segmented from CTA (ISLES'24) or TOF-MRA (TAIR) and sampled on a 0.5 mm voxel grid.
-      Only vessels a single carotid injection can fill are kept, and broken-off pieces that the DSA shows filled are reconnected by tube bridges.</li>
+      Only vessels a single carotid injection can fill are kept. Pieces the segmentation broke off are reconnected by short tube bridges,
+      but only across small gaps (at most 10 mm) and only where the DSA shows the piece filling.</li>
     <li><b>Registration.</b> Each DSA view is registered to the scan, so a 3D contrast state can be rendered as the two DSA images.</li>
     <li><b>Arterial NCA.</b> An 8-channel cellular automaton updates every voxel from its neighbors; contrast can only move along connected
       vessels from the injection site. It runs on the real time axis (128 steps per 0.5 s) and is fitted to the DSA frames.</li>

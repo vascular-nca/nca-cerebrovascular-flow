@@ -106,16 +106,6 @@ python $B/pool.py baselines_out/curves --out baselines_out/pool     # shape erro
 
 </details>
 
-### Reproducibility
-
-The released code was checked against the code that produced the paper, on the original inputs:
-- **Data preparation:** all rebuilt arrays are identical (DSA datasets, domains, bridges, brain distance, merged MRA labels).
-- **Training:** the original checkpoints are reproduced.
-- **Evaluation:** both tables are identical to the paper.
-- **Baselines:** identical arrivals; per-patient curves agree to 1e-7; the pooled statistics behind the figure match exactly.
-
-One known difference: 10 of about 2,600 per-pixel timing lags differ by one 0.05 s grid step. Lags are not reported in the paper.
-
 ## Repository layout
 
 | path | contents |
